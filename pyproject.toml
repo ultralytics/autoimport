@@ -82,6 +82,9 @@ version = { attr = "autoimport.__version__" }
 addopts = "--doctest-modules --durations=30 --color=yes"
 norecursedirs = [".git", "dist", "build"]
 
+[tool.coverage.run]
+source = ["autoimport"]
+
 [tool.ruff]
 line-length = 120
 

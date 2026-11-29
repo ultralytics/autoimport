@@ -34,7 +34,7 @@ After opening a PR:
 # Development install
 uv pip install -e .
 
-# Full test suite (matches ci.yml)
+# Full test suite (ci.yml runs the same command under `coverage run` and uploads the result to Codecov)
 python -m unittest discover tests -v
 
 # Single test module

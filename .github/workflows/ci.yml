@@ -6,6 +6,7 @@ name: CI
 
 permissions:
   contents: read
+  id-token: write # Codecov OIDC uploads
 
 on:
   push:
@@ -34,8 +35,18 @@ jobs:
 
       - name: Install dependencies
         run: |
-          uv pip install -e .
+          uv pip install -e . coverage
 
       - name: Run Python tests
         run: |
-          python -m unittest discover tests -v
+          python -m coverage run -m unittest discover tests -v && python -m coverage xml
+
+      - name: Upload coverage to Codecov
+        continue-on-error: true
+        uses: codecov/codecov-action@v7
+        with:
+          files: ./coverage.xml
+          disable_search: true
+          fail_ci_if_error: false
+          plugins: noop
+          use_oidc: true
