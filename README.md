@@ -87,10 +87,9 @@ Python 3.15 adds native lazy imports through accepted
 [PEP 810](https://peps.python.org/pep-0810/). Its interpreter-supported syntax can lazily bind both modules and imported
 attributes:
 
-```python
-lazy from pathlib import Path
-
-lazy import torch
+```pycon
+>>> lazy from pathlib import Path
+>>> lazy import torch
 ```
 
 PEP 810 also provides a migration form that keeps ordinary import statements:

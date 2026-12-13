@@ -1,9 +1,5 @@
 # AGENTS.md
 
-This file provides guidance to AI coding agents (Claude Code, etc.) when working with code in this repository. CLAUDE.md is a symlink to this file.
-
-Autoimport (`ultralytics-autoimport` on PyPI, AGPL-3.0) is a lightweight Python package for deferring module execution until first attribute access through the explicit `lazy_import()` function and Python's standard `importlib` loader protocol. Supported Python versions are 3.8 through 3.15.
-
 ## Core Principles (CRITICAL)
 
 **Less is more. The simplest solution is the best solution.** The action hierarchy for every change: **Delete > Replace > Add**.
@@ -31,33 +27,29 @@ After opening a PR:
 ## Commands
 
 ```bash
-# Development install
-uv pip install -e .
-
-# Full test suite (matches ci.yml)
-python -m unittest discover tests -v
-
-# Single test module
-python -m unittest tests/test_autoimport.py -v
-
-# Format and lint (source of truth: pyproject.toml, line length 120)
-ruff format . && ruff check --fix .
+uv pip install -e .                                                  # zero runtime dependencies
+python -m unittest discover tests -v                                 # full suite, matches ci.yml
+python -m unittest discover tests -k test_returns_existing_module -v # single test
+ruff format . && ruff check --fix .                                  # line length 120 (pyproject.toml)
 ```
 
-- CI (`ci.yml`) runs the full `unittest` suite on Python 3.8, 3.13, and 3.15 across Ubuntu, macOS, and Windows.
-- `pyproject.toml` configures pytest doctests, but CI uses `unittest`; validate with the CI command above unless the change specifically requires pytest behavior.
+- CI (`ci.yml`) runs `unittest` on Python 3.8, 3.13 and 3.15 across Ubuntu, macOS and Windows. `pyproject.toml` configures pytest with `--doctest-modules`, but CI never runs pytest.
 
-## Architecture
+## Where to look
 
-- `autoimport/main.py` owns `lazy_import()`, which discovers a module, registers its canonical module object in `sys.modules`, and defers its loader behind a thread-safe module type that supports retry after failed execution.
-- `autoimport/__init__.py` defines the public API (`lazy_import`) and package version.
-- `tests/test_autoimport.py` covers lazy import behavior with the standard-library `unittest` framework.
-- `.github/workflows/` owns CI, formatting, CLA checks, and PyPI publication.
+- `lazy_import()`, `_LazyModule` (first-access execution, retry, `__delattr__`) and `_LazyLoader` → `autoimport/main.py`.
+- Public API (`lazy_import` only) and `__version__` → `autoimport/__init__.py`.
+- Tests → `tests/test_autoimport.py` (stdlib `unittest`, temporary module files).
 
 ## Conventions
 
-- Every Python and workflow file starts with `# Ultralytics 🚀 AGPL-3.0 License - https://ultralytics.com/license`; Ultralytics Actions adds headers automatically, so do not add or revert them manually.
-- Use Google-style docstrings and keep lines within the Ruff-configured 120-character limit.
-- Preserve compatibility across Python 3.8 through 3.15: do not introduce syntax or standard-library APIs outside that range.
-- Keep the public API in `autoimport/__init__.py` deliberate and minimal. `lazy_import()` supports modules only; do not add transparent proxies for classes, functions, constants, or `from ... import ...` semantics.
-- Releases are version-driven: bump `__version__` in `autoimport/__init__.py`; pushes to `main` by @glenn-jocher run `publish.yml`, which tags and publishes only when that version is newer than PyPI.
+- Stdlib only and Python 3.8–3.15: no runtime dependencies, syntax, or stdlib APIs outside that range.
+- `lazy_import()` supports modules only by design; do not add proxies for classes, functions, constants, or `from ... import ...` semantics.
+- Releases are version-driven: bump `__version__` in `autoimport/__init__.py`; pushes to `main` by `glenn-jocher` run `publish.yml`, which tags and publishes only when that version is newer than PyPI.
+
+## Pitfalls
+
+- The process-wide `_LOCK` (`RLock`) intentionally serializes every first execution so concurrent circular lazy imports cannot deadlock; README documents the lost parallelism. Do not flag it or replace it with per-module locks.
+- `_LazyModule` must read its own state through `object.__getattribute__` (plain attribute access recurses into loading). A failed `exec_module()` restores the pre-load namespace plus attributes set on the module before the load and reverts the class so the next access retries; a module replaced in `sys.modules` during load raises `ValueError`.
+- `lazy_import()` returns any module already in `sys.modules` unchanged, re-checks it after `find_spec()` (finding a dotted name can import the child), returns namespace packages eagerly, and sets the child attribute on the parent for dotted names.
+- Ultralytics Actions lints Markdown `python` code blocks with Ruff `--target-version=py38`, so README examples of Python 3.15-only syntax (`lazy import`) must use `pycon` blocks.
